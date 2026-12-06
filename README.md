@@ -4,6 +4,14 @@ Pure-PyTorch multi-fidelity surrogate pipeline combining **94 thermal conduction
 
 ---
 
+## 3D Powder-Bed VOF Simulation (`OpenFOAM v2606`)
+
+https://github.com/user-attachments/assets/7059e813-fb57-4d91-97d7-4e3498baace8
+
+*400-sphere Ti-6Al-4V powder bed (`2.21M` cells, `icoReactingMultiphaseInterFoam`, 16 MPI cores) before transitioning to `laserbeamFoam` ray-traced single-track HF runs.*
+
+---
+
 ## Key Highlights
 
 * **Multi-Fidelity Physics (`OpenFOAM v2606` + `laserbeamFoam`):**
@@ -19,14 +27,6 @@ Pure-PyTorch multi-fidelity surrogate pipeline combining **94 thermal conduction
   * Zero generalization drop (`W MAE = 16.3 um`, `D MAE = 30.8 um` on `37` unseen points vs. `15.8 / 32.1 um` overall), cutting `solidFoam` depth error by `50%` in Regime IV.
 * **Differentiable Inverse Design (`ml/04_inverse_optimize.py`):**
   * Identifies `14,601` robust defect-free `(P, v)` points (`D - 2σ >= 45 um`, `D/W <= 0.80`) and backpropagates through the frozen MFNN + ARD GP via PyTorch `autograd` (`P* = 257.94 W, v* = 2022.2 mm/s` for `D_target = 65 um`).
-
----
-
-## 3D Powder-Bed VOF Simulation (`OpenFOAM v2606`)
-
-https://github.com/user-attachments/assets/7059e813-fb57-4d91-97d7-4e3498baace8
-
-*400-sphere Ti-6Al-4V powder bed (`2.21M` cells, `icoReactingMultiphaseInterFoam`, 16 MPI cores) before transitioning to `laserbeamFoam` ray-traced single-track HF runs.*
 
 ---
 

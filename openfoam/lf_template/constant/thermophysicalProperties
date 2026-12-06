@@ -1,0 +1,20 @@
+FoamFile { version 2.0; format ascii; class dictionary; location "constant"; object thermophysicalProperties; }
+thermoType
+{
+    type heSolidThermo; mixture pureMixture; transport tabulated;
+    thermo hTabulated; equationOfState icoTabulated; specie specie; energy sensibleEnthalpy;
+}
+mixture
+{
+    specie { nMoles 1; molWeight 45.9; }
+    equationOfState { rho ( (250 4428) (50000 4428) ); }
+    thermodynamics
+    {
+        Hf 0; Sf 0;
+        Cp ( (250 530) (293.15 546) (800 620) (1300 685) (1878.15 750) (1928.15 800) (50000 800) );
+    }
+    transport
+    {
+        kappa ( (250 6.5) (293.15 7.0) (800 13.0) (1300 20.0) (1878.15 27.0) (1928.15 33.5) (2500 35.0) (50000 35.0) );
+    }
+}

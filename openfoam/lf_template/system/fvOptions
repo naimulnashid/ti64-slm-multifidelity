@@ -1,0 +1,57 @@
+FoamFile { version 2.0; format ascii; class dictionary; location "system"; object fvOptions; }
+laserSource
+{
+    type scalarCodedSource; active true; selectionMode all; fields (h); name vaglioTi64Laser;
+    codeInclude #{ #};
+    codeCorrect #{ #};
+    codeAddSup  #{ #};
+    codeAddSupRho
+    #{
+        const scalar t  = mesh().time().value();
+        const scalar dt = mesh().time().deltaTValue();
+        const vectorField& C = mesh_.C();
+        const scalarField& V = mesh_.V();
+        const volScalarField& T = mesh_.lookupObject<volScalarField>("T");
+        scalarField& hSource = eqn.source();
+
+        static scalarField fLiqPrev;
+        static scalar lastTime = -1.0;
+        if (fLiqPrev.size() != C.size()) fLiqPrev.setSize(C.size(), 0.0);
+
+        const scalar Ts = 1878.15, Tl = 1928.15, Hf = 365000.0;
+        const scalar Pabs = 0.409 * mesh().time().controlDict().lookupOrDefault<scalar>("laserPower", 100.0);
+        const scalar vel  = mesh().time().controlDict().lookupOrDefault<scalar>("laserVel", 1.0);
+        const scalar xc   = 0.0004 + vel*t;
+        const scalar yc   = 0.0004, zc = 0.0005;
+        const scalar r0   = 25.0e-6, d = 25.0e-6;
+
+        scalarField w(C.size(), 0.0);
+        scalar localIntegral = 0.0;
+        forAll(C, celli)
+        {
+            const scalar dx = C[celli].x() - xc;
+            const scalar dy = C[celli].y() - yc;
+            const scalar dz = C[celli].z() - zc;
+            const scalar arg = -2.0*((dx*dx + dy*dy)/(r0*r0) + dz*dz/(d*d));
+            if (arg > -30.0) { w[celli] = Foam::exp(arg); localIntegral += w[celli]*V[celli]; }
+        }
+        const scalar totalIntegral = returnReduce(localIntegral, sumOp<scalar>());
+        if (totalIntegral > VSMALL)
+        {
+            const scalar scaleFactor = Pabs / totalIntegral;
+            forAll(C, celli) if (w[celli] > 0.0) hSource[celli] -= scaleFactor * w[celli] * V[celli];
+        }
+        if (mag(t - lastTime) > SMALL && dt > VSMALL)
+        {
+            forAll(C, celli)
+            {
+                scalar fTarget = max(0.0, min(1.0, (T[celli] - Ts)/(Tl - Ts)));
+                const scalar df = 0.5*(fTarget - fLiqPrev[celli]);
+                if (mag(df) > 1e-6) hSource[celli] -= (-rho[celli]*Hf*(df/dt))*V[celli];
+                fLiqPrev[celli] += df;
+            }
+            lastTime = t;
+        }
+    #};
+    codeConstrain #{ #};
+}

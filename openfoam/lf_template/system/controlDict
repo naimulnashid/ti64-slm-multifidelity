@@ -1,0 +1,17 @@
+FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }
+application solidFoam;
+startFrom latestTime;
+startTime 0;
+stopAt endTime;
+endTime 0.0005;
+deltaT 2.5e-6;
+writeControl runTime;
+writeInterval 0.0005;
+purgeWrite 0;
+writeFormat binary;
+writePrecision 6;
+writeCompression off;
+timeFormat general;
+timePrecision 6;
+runTimeModifiable true;
+adjustTimeStep no;

@@ -1,0 +1,14 @@
+FoamFile { version 2.0; format ascii; class dictionary; location "constant"; object PhaseFieldProperties; }
+radialPolarHeatSource true;
+timeVsLaserPosition { file "$FOAM_CASE/constant/timeVsLaserPosition"; outOfBounds clamp; }
+timeVsLaserPower    { file "$FOAM_CASE/constant/timeVsLaserPower"; outOfBounds clamp; }
+V_incident      (0 0 -1);
+laserRadius     25e-6;
+N_sub_divisions 1;
+nRadial         20;
+nAngular        90;
+wavelength      1.070e-6;
+e_num_density   1.11e30;
+Radius_Flavour  2.0;
+useLocalSearch  true;
+PowderSim       true;

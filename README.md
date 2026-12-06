@@ -9,7 +9,7 @@ Pure-PyTorch multi-fidelity surrogate pipeline combining **94 thermal conduction
 * **Multi-Fidelity Physics (`OpenFOAM v2606` + `laserbeamFoam`):**
   * **Low-Fidelity (`solidFoam`):** `94` simulations (`49` Vaglio grid + `45` LHS) across $P \in [50, 300]\ \text{W}$, $v \in [500, 2500]\ \text{mm/s}$, $\text{EDL} = P/v \le 0.30\ \text{J/mm}$ (`~18 s/case`).
   * **High-Fidelity (`laserbeamFoam`):** `14` 3D powder-bed simulations (`506` Ti-6Al-4V spheres, `1,800`-ray Fresnel reflections at $1070\ \text{nm}$, vapor recoil pressure, Marangoni flow), including `3` sequential Bayesian Active Learning picks + a `3.5 um` (`1.36M`-cell) 2-mesh convergence check (`0.7–7.4%` agreement at `t = 120 us`).
-* **Pure-PyTorch Surrogates (`no scikit-learn`):**
+* **PyTorch Surrogates:**
   * Physics features `[P, v, P/v, P/sqrt(v)]` reduced LF width test error by `38.5%`.
   * **14-Fold LOOCV Results:**
     * **Width `W`:** `HF-only ARD GP` $\rightarrow$ **`MAE = 3.79 um`**, **`RMSE = 4.71 um`**, **`R² = 0.965`**
@@ -24,7 +24,11 @@ Pure-PyTorch multi-fidelity surrogate pipeline combining **94 thermal conduction
 
 ## 3D Powder-Bed VOF Simulation (`OpenFOAM v2606`)
 
-<!-- Replace this comment by dragging and dropping your .mp4 video here in GitHub's web editor -->
+
+
+https://github.com/user-attachments/assets/7059e813-fb57-4d91-97d7-4e3498baace8
+
+
 
 *400-sphere Ti-6Al-4V powder bed (`2.21M` cells, `icoReactingMultiphaseInterFoam`, 16 MPI cores) before transitioning to `laserbeamFoam` ray-traced single-track HF runs.*
 

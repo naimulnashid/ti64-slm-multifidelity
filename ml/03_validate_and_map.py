@@ -82,7 +82,6 @@ for item in B["res_gps"]:
     gp = ExactARDGP(4); gp.load_state_dict(item["state_dict"]); gp.eval()
     res_gps.append((gp, item["tm"], item["ts"], item["y_norm"]))
 
-# Also fit champion HF-only ARD GPs for W, D, L (to match LOOCV winners)
 X_hf_n = (X_hf - hf_xm) / hf_xs
 hf_gps = []
 for j in range(3):
@@ -115,7 +114,6 @@ def predict_all(P_arr, v_arr):
         Y_hfgp[:, j] = mu * ys + ym
         S_hfgp[:, j] = sd * ys
 
-    # Champion predictions: W=HF-GP, D=Hybrid(0.5 MFNN + 0.5 ResGP), L=HF-GP
     W_pred = Y_hfgp[:, 0]
     D_pred = 0.5 * Y_mfnn[:, 1] + 0.5 * Y_resgp[:, 1]
     L_pred = Y_hfgp[:, 2]
@@ -215,11 +213,9 @@ for ax, Z, title, cmap in [
         ax.clabel(cs1, fmt="D=25um (LoF)", fontsize=8)
         cs2 = ax.contour(VV, PP, AR, levels=[1.0], colors=["cyan"], linewidths=1.8, linestyles="-")
         ax.clabel(cs2, fmt="D/W=1.0 (Keyhole)", fontsize=8)
-    # Mark HF points
     for r, src in zip(X_hf.numpy(), [row["source"] for row in csv.DictReader(open(os.path.join(ROOT, "data", "dataset_HF.csv")))]):
         mk = "^" if src == "active_learning" else ("*" if src == "anchor" else "o")
         ax.scatter(r[1], r[0], marker=mk, c="white", edgecolor="k", s=70 if mk != "*" else 120, zorder=5)
-    # EDL=0.30 boundary line
     v_line = np.linspace(500, 1000, 50)
     ax.plot(v_line, 0.30 * v_line, "r--", lw=1.5, label="EDL = 0.30 J/mm")
     ax.set_xlabel("Scan Speed v [mm/s]")

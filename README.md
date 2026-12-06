@@ -17,18 +17,14 @@ Pure-PyTorch multi-fidelity surrogate pipeline combining **94 thermal conduction
     * **Length `L`:** `HF-only ARD GP` $\rightarrow$ **`MAE = 9.10 um`**, **`RMSE = 10.88 um`**, **`R² = 0.948`**
 * **Vaglio et al. (2020) SEM Validation (`49` in-window points, `37` completely unseen by HF):**
   * Zero generalization drop (`W MAE = 16.3 um`, `D MAE = 30.8 um` on `37` unseen points vs. `15.8 / 32.1 um` overall), cutting `solidFoam` depth error by `50%` in Regime IV.
-* **Differentiable Inverse Design (`ml/inverse_optimize.py`):**
+* **Differentiable Inverse Design (`ml/04_inverse_optimize.py`):**
   * Identifies `14,601` robust defect-free `(P, v)` points (`D - 2σ >= 45 um`, `D/W <= 0.80`) and backpropagates through the frozen MFNN + ARD GP via PyTorch `autograd` (`P* = 257.94 W, v* = 2022.2 mm/s` for `D_target = 65 um`).
 
 ---
 
 ## 3D Powder-Bed VOF Simulation (`OpenFOAM v2606`)
 
-
-
 https://github.com/user-attachments/assets/7059e813-fb57-4d91-97d7-4e3498baace8
-
-
 
 *400-sphere Ti-6Al-4V powder bed (`2.21M` cells, `icoReactingMultiphaseInterFoam`, 16 MPI cores) before transitioning to `laserbeamFoam` ray-traced single-track HF runs.*
 
@@ -46,22 +42,24 @@ ti64-slm-multifidelity/
 │   └── vaglio_49_predictions.csv     # Surrogate vs. LF vs. SEM predictions
 ├── openfoam/
 │   ├── lf_template/                  # solidFoam base case (200x64x48, dynamicCode-cached fvOptions)
+│   ├── hf_template/                  # laserbeamFoam powder-bed base case (506 spheres, 1800 Fresnel rays)
 │   ├── calcSolidMelt/                # C++ OpenFOAM utility extracting LF melt pool dimensions
 │   └── calcVaglioLBF/                # C++ OpenFOAM utility extracting HF 10-bin steady W, D, L, H
 ├── scripts/
-│   ├── run_phase2_lf.py              # 94-run LF sweep orchestrator
-│   ├── resume_phase2_lf.py           # Fault-tolerant LF resume script with half-dt retry
-│   ├── run_phase3_hf.py              # 8-run space-filling laserbeamFoam orchestrator
-│   └── run_phase3_al.py              # 3-run Active Learning laserbeamFoam orchestrator
+│   ├── run_lf_sweep.py               # 94-run solidFoam LF sweep orchestrator
+│   ├── resume_lf_sweep.py            # Fault-tolerant LF resume script with half-dt retry
+│   ├── run_hf_doe.py                 # 8-run space-filling laserbeamFoam DOE orchestrator
+│   └── run_hf_active_learning.py     # 3-run Bayesian Active Learning laserbeamFoam orchestrator
 ├── ml/
-│   ├── lesson2_lf_surrogate.py       # Pure-PyTorch Linear vs. MLP baseline
-│   ├── lesson3_features.py           # Physics feature engineering [P, v, P/v, P/sqrt(v)]
-│   ├── lesson4_ensemble.py           # 10-MLP Deep Ensemble uncertainty study
-│   ├── lesson5_gp.py                 # Exact Cholesky ARD Gaussian Process in pure PyTorch
-│   ├── phase4_loocv_and_al.py        # 11-fold LOOCV + Sequential Batch Bayesian Active Learning
-│   ├── phase5_train_compare.py       # 14-fold LOOCV + saved surrogate bundle + Fig 1
-│   ├── phase6_validate_and_map.py    # 49-point Vaglio validation + Process Map (Figs 2–3)
-│   ├── inverse_optimize.py           # Robust Grid Search + PyTorch Autograd Inverse Design (Fig 4)
+│   ├── ablations/                    # Systematic LF modeling & uncertainty calibration studies
+│   │   ├── 01_linear_vs_mlp.py       # Pure-PyTorch Linear vs. MLP baseline
+│   │   ├── 02_physics_features.py    # Physics feature engineering [P, v, P/v, P/sqrt(v)]
+│   │   ├── 03_ensemble_uq.py         # 10-MLP Deep Ensemble uncertainty study
+│   │   └── 04_exact_ard_gp.py        # Exact Cholesky ARD Gaussian Process in pure PyTorch
+│   ├── 01_active_learning.py         # 11-fold LOOCV + Sequential Batch Bayesian Active Learning
+│   ├── 02_train_surrogates.py        # 14-fold LOOCV + saved surrogate bundle + Fig 1
+│   ├── 03_validate_and_map.py        # 49-point Vaglio validation + Process Map (Figs 2–3)
+│   ├── 04_inverse_optimize.py        # Robust Grid Search + PyTorch Autograd Inverse Design (Fig 4)
 │   ├── mf_surrogate_bundle.pt        # Trained PyTorch LF + MFNN + Residual ARD GP weights
 │   └── requirements_win.txt          # Python dependencies
 └── figures/
@@ -78,7 +76,7 @@ ti64-slm-multifidelity/
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r ml\requirements_win.txt
-.\.venv\Scripts\python ml\inverse_optimize.py --target-d 65 --d-min 45 --ar-max 0.80
+.\.venv\Scripts\python ml\04_inverse_optimize.py --target-d 65 --d-min 45 --ar-max 0.80
 ```
 
 ---

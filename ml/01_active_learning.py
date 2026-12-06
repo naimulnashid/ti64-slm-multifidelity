@@ -40,16 +40,16 @@ def predict_lf(X_raw_f64):
     p = torch.stack([m(Xn) * lfy_s + lfy_m for m in lf_ens], dim=0).mean(dim=0)
     return p.double()
 
-# 2. Load 11 HF rows
+# 2. Load HF rows
 hf_X, hf_Y = [], []
 with open(os.path.join(ROOT, "data", "dataset_HF.csv")) as f:
     for r in csv.DictReader(f):
         hf_X.append(feats(float(r["P_W"]), float(r["v_mm_s"])))
         hf_Y.append([float(r["W_Tm_um"]), float(r["D_Tm_um"]), float(r["L_Tm_um"]), float(r["H_bead_um"])])
 
-X_hf = torch.tensor(hf_X, dtype=torch.float64)   # (11, 4)
-Y_hf = torch.tensor(hf_Y, dtype=torch.float64)   # (11, 4) -> W, D, L, H
-Y_lf_at_hf = predict_lf(X_hf)                    # (11, 3) -> W_lf, D_lf, L_lf
+X_hf = torch.tensor(hf_X, dtype=torch.float64)
+Y_hf = torch.tensor(hf_Y, dtype=torch.float64)
+Y_lf_at_hf = predict_lf(X_hf)
 
 class ExactARDGP(nn.Module):
     def __init__(self, d):
@@ -117,7 +117,7 @@ pred_mf_gp = torch.zeros(N, 4, dtype=torch.float64)
 std_mf_gp  = torch.zeros(N, 4, dtype=torch.float64)
 pred_mfnn  = torch.zeros(N, 3, dtype=torch.float64)
 
-# 3. Strict 11-fold LOOCV
+# 3. Strict N-fold LOOCV
 for i in range(N):
     tr = [k for k in range(N) if k != i]
     X_tr, X_te = X_hf[tr], X_hf[i:i+1]
@@ -127,7 +127,6 @@ for i in range(N):
     xm, xs = X_tr.mean(0, keepdim=True), X_tr.std(0, keepdim=True).clamp(min=1e-8)
     X_tr_n, X_te_n = (X_tr - xm) / xs, (X_te - xm) / xs
 
-    # HF-only GP (all 4 targets)
     for j in range(4):
         ym, ys = Y_tr[:, j].mean(), Y_tr[:, j].std().clamp(min=1e-8)
         gp = ExactARDGP(4)
@@ -136,7 +135,6 @@ for i in range(N):
         pred_hf_gp[i, j] = m[0] * ys + ym
         std_hf_gp[i, j]  = s[0] * ys
 
-    # MF Residual GP (for W, D, L; H_bead uses HF GP directly)
     for j in range(3):
         res_tr = Y_tr[:, j] - Ylf_tr[:, j]
         rm, rs = res_tr.mean(), res_tr.std().clamp(min=1e-8)
@@ -147,7 +145,6 @@ for i in range(N):
         std_mf_gp[i, j]  = s[0] * rs
     pred_mf_gp[i, 3], std_mf_gp[i, 3] = pred_hf_gp[i, 3], std_hf_gp[i, 3]
 
-    # MFNN 5-seed Ensemble (W, D, L)
     ym3, ys3 = Y_tr[:, :3].mean(0, keepdim=True), Y_tr[:, :3].std(0, keepdim=True).clamp(min=1e-8)
     Ytr3_n = (Y_tr[:, :3] - ym3) / ys3
     Ylf_tr_n = (Ylf_tr - ym3) / ys3
@@ -168,7 +165,7 @@ for i in range(N):
     pred_mfnn[i] = torch.stack(ens_p, dim=0).mean(dim=0)[0]
 
 def metrics(name, pred, true, sd=None):
-    print(f"\n=== {name} (11-Fold LOOCV) ===")
+    print(f"\n=== {name} ({N}-Fold LOOCV) ===")
     cols = ["W [um]", "D [um]", "L [um]", "H_bead [um]"][:pred.shape[1]]
     for j, col in enumerate(cols):
         err = pred[:, j] - true[:, j]
@@ -186,11 +183,10 @@ metrics("HF-only ARD GP", pred_hf_gp, Y_hf, std_hf_gp)
 metrics("PyTorch MFNN Ensemble", pred_mfnn, Y_hf[:, :3])
 metrics("PyTorch Multi-Fidelity Residual GP", pred_mf_gp, Y_hf, std_mf_gp)
 
-# 4. Sequential Batch Bayesian Active Learning for next 3 HF runs
+# 4. Sequential Batch Bayesian Active Learning
 xm, xs = X_hf.mean(0, keepdim=True), X_hf.std(0, keepdim=True).clamp(min=1e-8)
 X_obs_n = (X_hf - xm) / xs
 
-# Fit full MF Residual GPs on all 11 HF points
 gps_full = []
 scales = []
 for j in range(4):
@@ -205,7 +201,6 @@ cand_raw = []
 for P in range(50, 305, 10):
     for v in range(500, 2550, 50):
         if P / v <= 0.30001:
-            # Skip points within 15W & 150mm/s of existing 11 HF runs
             if any(abs(P - r[0].item()) <= 15 and abs(v - r[1].item()) <= 150 for r in X_hf):
                 continue
             cand_raw.append(feats(float(P), float(v)))
@@ -217,7 +212,6 @@ print("\n=== Top 3 Sequential Active Learning Picks (Max Multi-Target Uncertaint
 X_seq = X_obs_n.clone()
 picks = []
 for step in range(1, 4):
-    # Sum normalized std across W, D, L, H
     tot_var = torch.zeros(len(C_n), dtype=torch.float64)
     stds_per_target = []
     for j, gp in enumerate(gps_full):

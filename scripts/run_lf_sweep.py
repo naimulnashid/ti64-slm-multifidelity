@@ -1,8 +1,9 @@
 import csv, math, os, random, re, shutil, subprocess, time
 
 random.seed(42)
-WORK = "/home/nashid2512/cloud_slm/vaglio_mf/lf_sweep_work"
-OUT_CSV = "/home/nashid2512/cloud_slm/vaglio_mf/dataset_LF.csv"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = os.environ.get("SLM_LF_WORK", os.path.join(REPO_ROOT, "openfoam", "lf_template"))
+OUT_CSV = os.path.join(REPO_ROOT, "data", "dataset_LF.csv")
 
 # 1. Exact Vaglio grid points inside P=[50,300], v=[500,2500], EDL<=0.30
 cases = []
@@ -15,10 +16,8 @@ for P in [50, 100, 150, 200, 250, 300]:
 
 # 2. Stratified Latin Hypercube (45 LHS points inside P=[50,300], v=[500,2500], EDL<=0.30)
 n_lhs = 45
-# Generate 120 stratified candidates on feasible domain via rejection on LHS strata
 valid_lhs = []
 while len(valid_lhs) < n_lhs:
-    # Draw small LHS batch and keep feasible
     m = 90
     p_bins = [(i + random.random()) / m for i in range(m)]
     v_bins = [(i + random.random()) / m for i in range(m)]

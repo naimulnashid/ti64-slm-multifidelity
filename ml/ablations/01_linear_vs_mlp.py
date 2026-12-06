@@ -2,8 +2,8 @@ import csv, os
 import torch
 import torch.nn as nn
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Keep CPU light so OpenFOAM keeps full speed
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ML_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 torch.set_num_threads(2)
 torch.manual_seed(42)
 
@@ -37,17 +37,17 @@ def train_model(model, epochs=1500, lr=0.01):
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = nn.MSELoss()
     for ep in range(1, epochs + 1):
-        optimizer.zero_grad()              # Step 1: clear old gradients
-        pred_n = model(X_tr_n)             # Step 2: forward pass (guess)
-        loss = loss_fn(pred_n, Y_tr_n)     # Step 3: compute MSE error
-        loss.backward()                    # Step 4: autograd computes slopes
-        optimizer.step()                   # Step 5: Adam updates weights
+        optimizer.zero_grad()
+        pred_n = model(X_tr_n)
+        loss = loss_fn(pred_n, Y_tr_n)
+        loss.backward()
+        optimizer.step()
     return model
 
 def evaluate(name, model):
     model.eval()
     with torch.no_grad():
-        pred = model(X_te_n) * y_std + y_mean  # unscale back to micrometers
+        pred = model(X_te_n) * y_std + y_mean
     print(f"\n=== {name} (Unseen Test Set: {len(Y_te)} cases) ===")
     for j, col in enumerate(["W_liq [um]", "D_liq [um]", "L_liq [um]"]):
         err = pred[:, j] - Y_te[:, j]
@@ -71,10 +71,11 @@ mlp_model = nn.Sequential(
 mlp_model = train_model(mlp_model, epochs=2000, lr=0.01)
 evaluate("PyTorch MLP (2 -> 32 -> 32 -> 3)", mlp_model)
 
-# 5. Save the trained LF surrogate + normalization stats for Lesson 3 (Multi-Fidelity)
+# 5. Save baseline LF surrogate + normalization stats
+out_pt = os.path.join(ML_DIR, "lf_surrogate.pt")
 torch.save({
     "state_dict": mlp_model.state_dict(),
     "x_mean": x_mean, "x_std": x_std,
     "y_mean": y_mean, "y_std": y_std,
-}, "/home/nashid2512/cloud_slm/vaglio_mf/ml/lf_surrogate.pt")
-print("\nSaved LF surrogate to ~/cloud_slm/vaglio_mf/ml/lf_surrogate.pt")
+}, out_pt)
+print(f"\nSaved LF surrogate to {out_pt}")

@@ -1,8 +1,9 @@
 import csv, os, re, shutil, subprocess, time
 
-ROOT = "/home/nashid2512/cloud_slm/vaglio_mf"
-BASE = f"{ROOT}/base_vaglio_lbf"
-OUT_CSV = f"{ROOT}/dataset_HF.csv"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUN_ROOT = os.environ.get("SLM_HF_WORK_ROOT", os.path.join(REPO_ROOT, "openfoam_runs"))
+BASE = os.path.join(REPO_ROOT, "openfoam", "hf_template")
+OUT_CSV = os.path.join(REPO_ROOT, "data", "dataset_HF.csv")
 fields = ["name", "source", "P_W", "v_mm_s", "EDL_J_mm",
           "W_Tm_um", "D_Tm_um", "L_Tm_um", "W_Ts_um", "D_Ts_um", "H_bead_um",
           "Peak_Vol_um3", "Cumul_Vol_um3", "Peak_T_K", "Tside_K", "Tbot_K", "wall_s"]
@@ -30,7 +31,7 @@ def parse_calc(txt, name, src, P, v, wall):
 queue = [(50, 2500), (180, 2500), (50, 1350)]
 for idx, (P, v) in enumerate(queue, 1):
     name = f"lbf_al_P{P}_V{v}"
-    case = f"{ROOT}/{name}"
+    case = f"{RUN_ROOT}/{name}"
     if os.path.exists(f"{case}/log.calc"):
         print(f"[{idx}/3] Skipping existing {name}", flush=True)
         continue

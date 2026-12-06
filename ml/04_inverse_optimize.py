@@ -4,7 +4,7 @@ Inverse Process Optimization for Ti-6Al-4V SLM using the saved PyTorch Multi-Fid
 Combines:
   Method A: Dense 201x201 vectorized robust constrained search (D - 2*std >= D_min, D/W <= AR_max)
   Method B: Differentiable PyTorch Autograd optimization directly over (P, v)
-  Output:   Top recipes + fig4_pareto_inverse.png
+  Output:   Top recipes + figures/fig4_pareto_inverse.png
 """
 
 import argparse
@@ -127,9 +127,8 @@ class SurrogateEngine:
         Y_lf = torch.stack([m(Xn_lf) * self.lfy_s + self.lfy_m for m in self.lf_models], dim=0).mean(dim=0).double()
 
         Ylf_n = (Y_lf - self.ym3) / self.ys3
-        Y_mfnn = torch.stack([m(Xn.float(), Ylf_n.float()).double() * self.ys3 + self.ys3 * 0.0 + self.ym3 for m in self.mfnn_models], dim=0).mean(dim=0)
+        Y_mfnn = torch.stack([m(Xn.float(), Ylf_n.float()).double() * self.ys3 + self.ym3 for m in self.mfnn_models], dim=0).mean(dim=0)
 
-        # W (HF-GP), L (HF-GP)
         W_mu, W_sd = self.hf_gps[0][0].forward_predict(self.X_hf_n, self.hf_gps[0][3], Xn)
         W_pred = W_mu * self.hf_gps[0][2] + self.hf_gps[0][1]
         W_std = W_sd * self.hf_gps[0][2]
@@ -137,7 +136,6 @@ class SurrogateEngine:
         L_mu, _ = self.hf_gps[2][0].forward_predict(self.X_hf_n, self.hf_gps[2][3], Xn)
         L_pred = L_mu * self.hf_gps[2][2] + self.hf_gps[2][1]
 
-        # D (Hybrid: 50% MFNN + 50% ResGP, uncertainty from ResGP)
         D_res_mu, D_res_sd = self.res_gps[1][0].forward_predict(self.X_hf_n, self.res_gps[1][3], Xn)
         D_resgp = Y_lf[:, 1] + (D_res_mu * self.res_gps[1][2] + self.res_gps[1][1])
         D_pred = 0.5 * Y_mfnn[:, 1] + 0.5 * D_resgp
@@ -168,36 +166,37 @@ def main():
 
     with torch.no_grad():
         W, D, L, Wsd, Dsd = eng.predict_diff(P_flat, v_flat)
-
     D_rob = D - 2.0 * Dsd
     AR = D / W.clamp(min=1.0)
-    feasible = (edl <= 0.30001) & (D_rob >= args.d_min) & (D <= args.d_max) & (W >= args.w_min) & (AR <= args.ar_max) & (Dsd <= args.sd_max)
+
+    feasible = (
+        (edl <= 0.30001)
+        & (D_rob >= args.d_min)
+        & (D <= args.d_max)
+        & (W >= args.w_min)
+        & (AR <= args.ar_max)
+        & (Dsd <= args.sd_max)
+    )
 
     print("\n================ METHOD A: ROBUST VECTORIZED GRID SEARCH ================")
-    print(f"Constraints: D - 2*std >= {args.d_min} um | D <= {args.d_max} um | W >= {args.w_min} um | D/W <= {args.ar_max} | std(D) <= {args.sd_max} um")
+    print(f"Constraints: D - 2*std >= {args.d_min:.1f} um | D <= {args.d_max:.1f} um | W >= {args.w_min:.1f} um | D/W <= {args.ar_max:.2f} | std(D) <= {args.sd_max:.1f} um")
     print(f"Feasible points found: {int(feasible.sum())} / {int((edl <= 0.30001).sum())} inside EDL <= 0.30 J/mm")
 
     if feasible.any():
         idx_f = torch.where(feasible)[0]
-        # Top fastest speed
-        order_v = idx_f[torch.argsort(v_flat[idx_f], descending=True)]
-        # Top area build rate (v * W)
-        rate = v_flat * W
-        order_r = idx_f[torch.argsort(rate[idx_f], descending=True)]
-
+        score_speed = v_flat[idx_f] - 0.01 * P_flat[idx_f]
+        top5 = idx_f[torch.argsort(score_speed, descending=True)[:5]]
         print("\nTop 5 Fastest Scan Speed Recipes (Max v):")
-        for k in order_v[:5]:
+        for k in top5:
             print(f"  P={P_flat[k]:6.1f} W, v={v_flat[k]:6.0f} mm/s (EDL={edl[k]:.3f}) -> "
                   f"W={W[k]:5.1f} um, D={D[k]:5.1f} +- {2*Dsd[k]:4.1f} um, L={L[k]:5.1f} um, D/W={AR[k]:.2f}")
 
-        best = order_r[0]
-        print(f"\nHighest Area Build-Rate Recipe (Max v * W): P={P_flat[best]:.1f} W, v={v_flat[best]:.0f} mm/s "
-              f"(W={W[best]:.1f}, D={D[best]:.1f}, D/W={AR[best]:.2f})")
-    else:
-        print("No points satisfied all constraints — try relaxing --d-min or --ar-max.")
+        rate = v_flat[idx_f] * W[idx_f]
+        k_best = idx_f[torch.argmax(rate)]
+        print(f"\nHighest Area Build-Rate Recipe (Max v * W): P={P_flat[k_best]:.1f} W, v={v_flat[k_best]:.0f} mm/s "
+              f"(W={W[k_best]:.1f}, D={D[k_best]:.1f}, D/W={AR[k_best]:.2f})")
 
-    # --- METHOD B: Differentiable PyTorch Autograd Target Optimization ---
-    # Parameterize P in [50, 300], v in [500, 2500] via sigmoid so bounds hold smoothly
+    # --- METHOD B: Differentiable PyTorch Autograd Target Solver ---
     uP = nn.Parameter(torch.tensor([0.8], dtype=torch.float64))
     uv = nn.Parameter(torch.tensor([0.8], dtype=torch.float64))
     opt = torch.optim.Adam([uP, uv], lr=0.04)
@@ -215,7 +214,7 @@ def main():
             + 20.0 * torch.relu(ar_c - args.ar_max) ** 2
             + 50.0 * torch.relu(edl_c - 0.30) ** 2
             + 10.0 * torch.relu(args.w_min - Wc) ** 2
-            - 0.15 * (v_c / 2500.0)   # push toward fastest scan speed!
+            - 0.15 * (v_c / 2500.0)
         )
         loss.backward()
         opt.step()
@@ -232,7 +231,6 @@ def main():
 
     # --- Plot fig4_pareto_inverse.png ---
     edl_np = edl.numpy().reshape(PP.shape)
-    W_np = np.where(edl_np <= 0.30, W.numpy().reshape(PP.shape), np.nan)
     D_np = np.where(edl_np <= 0.30, D.numpy().reshape(PP.shape), np.nan)
     Drob_np = np.where(edl_np <= 0.30, D_rob.numpy().reshape(PP.shape), np.nan)
     AR_np = np.where(edl_np <= 0.30, AR.numpy().reshape(PP.shape), np.nan)
@@ -241,7 +239,6 @@ def main():
 
     fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.2), dpi=180)
 
-    # Left: Safe Operating Window on P-v Map
     ax = axes[0]
     cf = ax.contourf(VV_np, PP_np, D_np, levels=18, cmap="viridis", alpha=0.9)
     plt.colorbar(cf, ax=ax, label="Predicted Depth D [um]")
@@ -259,7 +256,6 @@ def main():
     ax.legend(fontsize=8, loc="lower right")
     ax.grid(True, alpha=0.2)
 
-    # Right: Speed vs Robust Depth Pareto Scatter
     ax2 = axes[1]
     m_in = (edl <= 0.30).numpy()
     sc = ax2.scatter(v_flat.numpy()[m_in], D_rob.numpy()[m_in], c=AR.numpy()[m_in], cmap="coolwarm",

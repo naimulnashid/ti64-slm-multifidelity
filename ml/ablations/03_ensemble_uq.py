@@ -2,7 +2,7 @@ import csv, math, os
 import torch
 import torch.nn as nn
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 torch.set_num_threads(2)
 
 X_list, Y_list = [], []
@@ -61,7 +61,7 @@ G = torch.tensor(grid, dtype=torch.float32)
 G_n = (G - x_mean) / x_std
 with torch.no_grad():
     g_preds = torch.stack([m(G_n) * y_std + y_mean for m in ensemble], dim=0)
-    g_sd = g_preds.std(dim=0)  # (N_grid, 3)
-    rel_unc = (g_sd / y_std).mean(dim=1)  # normalized uncertainty across W, D, L
+    g_sd = g_preds.std(dim=0)
+    rel_unc = (g_sd / y_std).mean(dim=1)
 top_i = torch.argmax(rel_unc).item()
 print(f"\nHighest-uncertainty grid point: P={grid[top_i][0]:.0f} W, v={grid[top_i][1]:.0f} mm/s (EDL={grid[top_i][2]:.3f}) | D std={g_sd[top_i, 1]:.2f} um")

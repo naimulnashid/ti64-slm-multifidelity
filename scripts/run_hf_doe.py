@@ -1,8 +1,9 @@
 import csv, os, re, shutil, subprocess, time
 
-ROOT = "/home/nashid2512/cloud_slm/vaglio_mf"
-BASE = f"{ROOT}/base_vaglio_lbf"
-OUT_CSV = f"{ROOT}/dataset_HF.csv"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUN_ROOT = os.environ.get("SLM_HF_WORK_ROOT", os.path.join(REPO_ROOT, "openfoam_runs"))
+BASE = os.path.join(REPO_ROOT, "openfoam", "hf_template")
+OUT_CSV = os.path.join(REPO_ROOT, "data", "dataset_HF.csv")
 
 fields = ["name", "source", "P_W", "v_mm_s", "EDL_J_mm",
           "W_Tm_um", "D_Tm_um", "L_Tm_um", "W_Ts_um", "D_Ts_um", "H_bead_um",
@@ -28,7 +29,6 @@ def parse_calc(txt, name, src, P, v, wall):
         "wall_s": wall
     }
 
-# Seed with the 3 finished anchors
 rows = []
 anchors = [
     ("lbf_anchor_P100_V1000", "anchor", 100.0, 1000.0, 2395.0),
@@ -36,7 +36,7 @@ anchors = [
     ("lbf_anchor_P150_V500",  "anchor", 150.0, 500.0,  7300.0),
 ]
 for name, src, P, v, wall in anchors:
-    txt = open(f"{ROOT}/{name}/log.calc").read()
+    txt = open(f"{RUN_ROOT}/{name}/log.calc").read()
     rows.append(parse_calc(txt, name, src, P, v, wall))
 
 with open(OUT_CSV, "w", newline="") as f:
@@ -46,7 +46,6 @@ with open(OUT_CSV, "w", newline="") as f:
         w.writerow(r)
     f.flush()
 
-# 8 space-filling HF runs (fastest speeds first)
 queue = [
     (300, 2500),
     (100, 2000),
@@ -60,7 +59,7 @@ queue = [
 
 for idx, (P, v) in enumerate(queue, 1):
     name = f"lbf_hf_P{P}_V{v}"
-    case = f"{ROOT}/{name}"
+    case = f"{RUN_ROOT}/{name}"
     if os.path.exists(f"{case}/log.calc"):
         print(f"[{idx}/8] Skipping existing {name}", flush=True)
         continue

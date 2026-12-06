@@ -2,7 +2,8 @@ import csv, math, os
 import torch
 import torch.nn as nn
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ML_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 torch.set_num_threads(2)
 torch.manual_seed(42)
 
@@ -16,7 +17,7 @@ with open(os.path.join(ROOT, "data", "dataset_LF.csv"), "r") as f:
 X = torch.tensor(X_list, dtype=torch.float32)
 Y = torch.tensor(Y_list, dtype=torch.float32)
 
-# Exact same 75/19 split as Lesson 2
+# Exact same 75/19 split as baseline ablation
 perm = torch.randperm(len(X))
 tr_idx, te_idx = perm[:75], perm[75:]
 X_tr, Y_tr = X[tr_idx], Y[tr_idx]
@@ -56,4 +57,4 @@ for j, col in enumerate(["W_liq [um]", "D_liq [um]", "L_liq [um]"]):
 torch.save({
     "state_dict": model.state_dict(),
     "x_mean": x_mean, "x_std": x_std, "y_mean": y_mean, "y_std": y_std
-}, "/home/nashid2512/cloud_slm/vaglio_mf/ml/lf_surrogate_phys.pt")
+}, os.path.join(ML_DIR, "lf_surrogate_phys.pt"))
